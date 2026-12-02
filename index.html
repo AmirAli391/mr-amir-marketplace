@@ -2,7 +2,45 @@
 <html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mr.Amir | بازار آنلاین</title><style>
 *{box-sizing:border-box}body{margin:0;background:#f5f6f8;color:#17243a;font-family:Tahoma,Arial,sans-serif}header{background:#101b2d;color:white;padding:18px 5%;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}header b{font-size:24px;color:#e8c47b}main{max-width:1050px;margin:28px auto;padding:0 16px}.hero,.panel{background:white;border-radius:16px;padding:22px;margin-bottom:18px;box-shadow:0 5px 24px #17243a0d}.hero{background:linear-gradient(120deg,#17243a,#344967);color:white}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}.product{background:white;border:1px solid #e7eaf0;border-radius:14px;padding:16px}.price{font-weight:bold;color:#986d24}.muted{color:#778397;font-size:13px}button{border:0;border-radius:9px;background:#b68b45;color:white;padding:11px 16px;font-weight:bold;cursor:pointer;margin:4px}input{padding:12px;border:1px solid #ccd3dd;border-radius:8px;width:100%;margin:6px 0}#auth{display:grid;grid-template-columns:1fr 1fr;gap:20px}.hidden{display:none}@media(max-width:650px){#auth{grid-template-columns:1fr}header{align-items:flex-start}}
 </style></head><body><header><b>Mr.Amir</b><span>بازار آنلاین چندفروشنده‌ای</span><span id="who">مهمان</span></header><main>
-<section class="hero"><h1>انتخاب هوشمند، خرید آسان</h1><p>نسخه آزمایشی فروشگاه Mr.Amir</p><p class="muted">این نسخه برای آزمایش است؛ پرداخت واقعی و ارسال سفارش فعال نیست.</p></section>
+<section class="hero"><h1>انتخاب هوشمند، خرید آسان</h1><p>نسخه آزمایشی فروشگاه Mr.Amir</p><p class="muted">این نسخه برای آزمایش است؛ پرداخت واقعی و ارسال سفارش فعال نیست.</p></section>/* Mr.Amir - Black & Gold Theme */
+body {
+  background: #0b0b0b !important;
+  color: #f5f0e5 !important;
+}
+
+header, nav, .header, .navbar {
+  background: #111 !important;
+  border-bottom: 1px solid #c9a227 !important;
+}
+
+h1, h2, h3, .logo {
+  color: #d4af37 !important;
+}
+
+button, .btn {
+  background: linear-gradient(135deg,#d4af37,#a67c00) !important;
+  color: #111 !important;
+  border: 0 !important;
+  border-radius: 10px !important;
+  font-weight: bold !important;
+}
+
+a {
+  color: #d4af37;
+}
+
+input, select, textarea {
+  background: #181818 !important;
+  color: white !important;
+  border: 1px solid #a88928 !important;
+}
+
+.card, .product, .product-card {
+  background: #171717 !important;
+  border: 1px solid #80691f !important;
+  color: #fff !important;
+  border-radius: 12px !important;
+}
 <section class="panel" id="auth"><div><h3>ثبت‌نام</h3><input id="rname" placeholder="نام"><input id="remail" placeholder="ایمیل"><input id="rpass" type="password" placeholder="رمز عبور (حداقل ۸ حرف)"><button onclick="register()">ساخت حساب</button></div><div><h3>ورود</h3><input id="lemail" placeholder="ایمیل"><input id="lpass" type="password" placeholder="رمز عبور"><button onclick="login()">ورود</button></div></section>
 <section class="panel"><h2>محصولات</h2><div id="products" class="grid">در حال بارگذاری...</div></section>
 <section class="panel"><h2>پنل فروشنده</h2><p>برای درخواست فروشندگی ابتدا وارد حساب شوید.</p><input id="business" placeholder="نام کسب‌وکار"><button onclick="sellerRequest()">درخواست فروشندگی</button><div id="sellerMsg" class="muted"></div></section>
