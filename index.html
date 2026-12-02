@@ -43,17 +43,55 @@ input, select, textarea {
 }
 <section class="panel" id="auth"><div><h3>ثبت‌نام</h3><input id="rname" placeholder="نام"><input id="remail" placeholder="ایمیل"><input id="rpass" type="password" placeholder="رمز عبور (حداقل ۸ حرف)"><button onclick="register()">ساخت حساب</button></div><div><h3>ورود</h3><input id="lemail" placeholder="ایمیل"><input id="lpass" type="password" placeholder="رمز عبور"><button onclick="login()">ورود</button></div></section>
 <section class="panel"><h2>محصولات</h2><div id="products" class="grid">در حال بارگذاری...</div></section>
-<section class="panel"><h2>پنل فروشنده</h2><p>برای درخواست فروشندگی ابتدا وارد حساب شوید.</p><input id="business" placeholder="نام کسب‌وکار"><button onclick="sellerRequest()">درخواست فروشندگی</button><div id="sellerMsg" class="muted"></div></section>
-<section class="panel"><h2>پنل مدیر</h2><p class="muted">برای فعال‌کردن مدیر اصلی، طبق راهنمای README حساب مدیر را دستی تنظیم کنید.</p><button onclick="adminView()">نمایش وضعیت مدیریت</button><pre id="admin" style="white-space:pre-wrap"></pre></section>
-<p id="msg" class="muted"></p></main><script>
-let cart=[];
-async function api(url,opts={}){const r=await fetch(url,{headers:{'Content-Type':'application/json'},...opts});const d=await r.json();if(!r.ok)throw Error(d.error||'خطا');return d}
-function message(t){document.getElementById('msg').textContent=t}
-async function register(){try{let d=await api('/api/register',{method:'POST',body:JSON.stringify({name:rname.value,email:remail.value,password:rpass.value})});who.textContent=d.user.name;message('حساب ساخته شد')}catch(e){message(e.message)}}
-async function login(){try{let d=await api('/api/login',{method:'POST',body:JSON.stringify({email:lemail.value,password:lpass.value})});who.textContent=d.user.name;message('وارد شدید')}catch(e){message(e.message)}}
-async function products(){try{let ps=await api('/api/products');document.getElementById('products').innerHTML=ps.map(p=>`<article class="product"><h3>${p.name}</h3><p class="muted">${p.category} | موجودی ${p.stock}</p><p class="price">${p.price.toLocaleString('fa-IR')} تومان</p><button onclick="add(${p.id})">افزودن به سبد آزمایشی</button></article>`).join('')}catch(e){message(e.message)}}
+<section class="panel"><h2>پنل فروشنده</h2><p>برای درخواست فروشندگی ابتدا وارد حساب شوید.</p><input id="business" placeholder="نام کسب‌وکار"><button onclick="sellerRequest()">درخواست فروشندگی</button><div id="sellerMsg" class="muted"></async function register(){
+  try {
+    const {data,error} = await supabaseClient.auth.signUp({
+      email: document.getElementById('remail').value,
+      password: document.getElementById('rpass').value,
+      options: {
+        data: {
+          name: document.getElementById('rname').value
+        }
+      }
+  (){try{let d=await api('/api/login',{method:'POST',body:JSON.stringify({email:lemail.value,password:lpass.value})});who.textContent=d.user.name;message('وارد شدید')}catch(e){message(e.messageasync function login(){
+  try {
+    const {data,error} = await supabaseClient.auth.signInWithPassword({
+      email: document.getElementById('lemail').value,
+      password: document.getElementById('lpass').value
+    });
+
+    if(error) throw error;
+
+    who.textContent = data.user.user_metadata.name || data.user.email;
+    message('با موفقیت وارد شدید');
+  } catch(e) {
+    message(e.message);
+  }
+}){try{let ps=await api('/api/products');document.getElementById('products').innerHTML=ps.map(p=>`<article class="product"><h3>${p.name}</h3><p class="muted">${p.category} | موجودی ${p.stock}</p><p class="price">${p.price.toLocaleString('fa-IR')} تومان</p><button onclick="add(${p.id})">افزودن به سبد آزمایشی</button></article>`).join('')}catch(e){message(e.message)}}
 function add(id){let x=cart.find(x=>x.id===id);if(x)x.qty++;else cart.push({id,qty:1});message('سبد آزمایشی: '+cart.reduce((a,x)=>a+x.qty,0)+' کالا')}
 async function sellerRequest(){try{let d=await api('/api/seller-request',{method:'POST',body:JSON.stringify({businessName:business.value})});sellerMsg.textContent=d.message}catch(e){sellerMsg.textContent=e.message}}
 async function adminView(){try{admin.textContent=JSON.stringify(await api('/api/admin/overview'),null,2)}catch(e){admin.textContent=e.message}}
-products();
+products();<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+const SUPABASE_URL = 'آدرس Project URL خودت';
+const SUPABASE_KEY = 'کلید sb_publishable خودت';
+
+const supabaseClient = window.supabase.createClient(
+<script>
+const SUPABASE_URL = 'آدرس Project URL خودت';
+const SUPABASE_KEY = 'کلید sb_publishable خودت';
+
+const supabaseClient = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+</script><script>
+const SUPABASE_URL = 'آدرس Project URL خودت';
+const SUPABASE_KEY = 'کلید sb_publishable خودت';
+
+const supabaseClient = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+</script>
 </script></body></html>
