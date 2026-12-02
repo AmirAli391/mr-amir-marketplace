@@ -1,97 +1,65 @@
 <!doctype html>
-<html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mr.Amir | بازار آنلاین</title><style>
-*{box-sizing:border-box}body{margin:0;background:#f5f6f8;color:#17243a;font-family:Tahoma,Arial,sans-serif}header{background:#101b2d;color:white;padding:18px 5%;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}header b{font-size:24px;color:#e8c47b}main{max-width:1050px;margin:28px auto;padding:0 16px}.hero,.panel{background:white;border-radius:16px;padding:22px;margin-bottom:18px;box-shadow:0 5px 24px #17243a0d}.hero{background:linear-gradient(120deg,#17243a,#344967);color:white}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}.product{background:white;border:1px solid #e7eaf0;border-radius:14px;padding:16px}.price{font-weight:bold;color:#986d24}.muted{color:#778397;font-size:13px}button{border:0;border-radius:9px;background:#b68b45;color:white;padding:11px 16px;font-weight:bold;cursor:pointer;margin:4px}input{padding:12px;border:1px solid #ccd3dd;border-radius:8px;width:100%;margin:6px 0}#auth{display:grid;grid-template-columns:1fr 1fr;gap:20px}.hidden{display:none}@media(max-width:650px){#auth{grid-template-columns:1fr}header{align-items:flex-start}}
-</style></head><body><header><b>Mr.Amir</b><span>بازار آنلاین چندفروشنده‌ای</span><span id="who">مهمان</span></header><main>
-<section class="hero"><h1>انتخاب هوشمند، خرید آسان</h1><p>نسخه آزمایشی فروشگاه Mr.Amir</p><p class="muted">این نسخه برای آزمایش است؛ پرداخت واقعی و ارسال سفارش فعال نیست.</p></section>/* Mr.Amir - Black & Gold Theme */
-body {
-  background: #0b0b0b !important;
-  color: #f5f0e5 !important;
-}
-
-header, nav, .header, .navbar {
-  background: #111 !important;
-  border-bottom: 1px solid #c9a227 !important;
-}
-
-h1, h2, h3, .logo {
-  color: #d4af37 !important;
-}
-
-button, .btn {
-  background: linear-gradient(135deg,#d4af37,#a67c00) !important;
-  color: #111 !important;
-  border: 0 !important;
-  border-radius: 10px !important;
-  font-weight: bold !important;
-}
-
-a {
-  color: #d4af37;
-}
-
-input, select, textarea {
-  background: #181818 !important;
-  color: white !important;
-  border: 1px solid #a88928 !important;
-}
-
-.card, .product, .product-card {
-  background: #171717 !important;
-  border: 1px solid #80691f !important;
-  color: #fff !important;
-  border-radius: 12px !important;
-}
-<section class="panel" id="auth"><div><h3>ثبت‌نام</h3><input id="rname" placeholder="نام"><input id="remail" placeholder="ایمیل"><input id="rpass" type="password" placeholder="رمز عبور (حداقل ۸ حرف)"><button onclick="register()">ساخت حساب</button></div><div><h3>ورود</h3><input id="lemail" placeholder="ایمیل"><input id="lpass" type="password" placeholder="رمز عبور"><button onclick="login()">ورود</button></div></section>
-<section class="panel"><h2>محصولات</h2><div id="products" class="grid">در حال بارگذاری...</div></section>
-<section class="panel"><h2>پنل فروشنده</h2><p>برای درخواست فروشندگی ابتدا وارد حساب شوید.</p><input id="business" placeholder="نام کسب‌وکار"><button onclick="sellerRequest()">درخواست فروشندگی</button><div id="sellerMsg" class="muted"></async function register(){
-  try {
-    const {data,error} = await supabaseClient.auth.signUp({
-      email: document.getElementById('remail').value,
-      password: document.getElementById('rpass').value,
-      options: {
-        data: {
-          name: document.getElementById('rname').value
-        }
-      }
-  (){try{let d=await api('/api/login',{method:'POST',body:JSON.stringify({email:lemail.value,password:lpass.value})});who.textContent=d.user.name;message('وارد شدید')}catch(e){message(e.messageasync function login(){
-  try {
-    const {data,error} = await supabaseClient.auth.signInWithPassword({
-      email: document.getElementById('lemail').value,
-      password: document.getElementById('lpass').value
-    });
-
-    if(error) throw error;
-
-    who.textContent = data.user.user_metadata.name || data.user.email;
-    message('با موفقیت وارد شدید');
-  } catch(e) {
-    message(e.message);
-  }
-}){try{let ps=await api('/api/products');document.getElementById('products').innerHTML=ps.map(p=>`<article class="product"><h3>${p.name}</h3><p class="muted">${p.category} | موجودی ${p.stock}</p><p class="price">${p.price.toLocaleString('fa-IR')} تومان</p><button onclick="add(${p.id})">افزودن به سبد آزمایشی</button></article>`).join('')}catch(e){message(e.message)}}
-function add(id){let x=cart.find(x=>x.id===id);if(x)x.qty++;else cart.push({id,qty:1});message('سبد آزمایشی: '+cart.reduce((a,x)=>a+x.qty,0)+' کالا')}
-async function sellerRequest(){try{let d=await api('/api/seller-request',{method:'POST',body:JSON.stringify({businessName:business.value})});sellerMsg.textContent=d.message}catch(e){sellerMsg.textContent=e.message}}
-async function adminView(){try{admin.textContent=JSON.stringify(await api('/api/admin/overview'),null,2)}catch(e){admin.textContent=e.message}}
-products();<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script>
-const SUPABASE_URL = 'آدرس Project URL خودت';
-const SUPABASE_KEY = 'کلید sb_publishable خودت';
-
-const supabaseClient = window.supabase.createClient(
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b0b0b">
+<meta name="description" content="Mr.Amir؛ بازار آنلاین چندفروشنده‌ای">
+<title>Mr.Amir | بازار آنلاین</title>
+<style>
+:root{--bg:#090909;--panel:#151515;--gold:#d4af37;--gold2:#a67c00;--text:#f7f2e7;--muted:#aaa18e;--line:#40371e}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--text);font-family:Tahoma,Arial,sans-serif;line-height:1.8}
+header{position:sticky;top:0;z-index:5;background:#101010ed;border-bottom:1px solid var(--line);backdrop-filter:blur(12px)}
+.wrap{width:min(1120px,92%);margin:auto}.top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 0;flex-wrap:wrap}.brand{font-size:26px;font-weight:900;color:var(--gold);letter-spacing:.5px}.brand small{display:block;font-size:10px;color:var(--muted);font-weight:400;letter-spacing:1px}
+nav{display:flex;gap:18px;flex-wrap:wrap}a{color:var(--text);text-decoration:none}nav a:hover{color:var(--gold)}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:10px 16px;background:linear-gradient(135deg,var(--gold),var(--gold2));color:#111;font-weight:bold}
+button.secondary{background:#242424;color:var(--gold);border:1px solid var(--line)}button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.hero{margin:26px auto 20px;padding:clamp(25px,6vw,62px);border:1px solid var(--line);border-radius:22px;background:radial-gradient(ellipse at 85% 10%,#604b183d,transparent 45%),linear-gradient(120deg,#1a1a1a,#0d0d0d)}
+.eyebrow{color:var(--gold);font-size:13px}.hero h1{font-size:clamp(28px,5vw,48px);line-height:1.45;margin:8px 0}.hero p{color:#c7c0b2;max-width:650px}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
+.section{padding:18px 0 30px}.heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.heading h2{font-size:22px;margin:0 0 14px;color:var(--gold)}
+.tools{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0 18px}input,select{background:#171717;color:var(--text);border:1px solid #514522;border-radius:10px;padding:12px;font:inherit;min-width:0}input{flex:1;min-width:180px}
+.cats{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}.cat{background:#1b1b1b;color:#d8c99f;border:1px solid var(--line);padding:7px 13px;border-radius:30px}.cat.active{background:var(--gold);color:#111}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}.product,.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:17px}.product{display:flex;flex-direction:column;min-height:220px}.product .symbol{font-size:34px;background:#211d12;border-radius:12px;width:60px;height:60px;display:grid;place-items:center}.product h3{margin:12px 0 3px}.muted{color:var(--muted);font-size:13px}.price{color:var(--gold);font-weight:bold;margin:10px 0}.product button{margin-top:auto}.notice{padding:14px;border:1px solid #59491d;background:#1b180f;border-radius:12px;color:#d8c99f;font-size:13px;margin-top:18px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}.panel h3{color:var(--gold);margin-top:0}.panel p{color:#c2bbaa}.cartrow{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);padding:9px 0}.cartrow button{padding:3px 9px;margin-right:5px}
+footer{border-top:1px solid var(--line);margin-top:25px;padding:25px 0;color:var(--muted);font-size:13px}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#e5c45f;color:#111;padding:10px 18px;border-radius:12px;display:none;z-index:10;box-shadow:0 5px 25px #0008}
+@media(max-width:620px){nav{width:100%;justify-content:space-between;font-size:13px}.top{gap:8px}.hero{margin-top:14px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.product{padding:12px}.product h3{font-size:15px}.product button{font-size:12px;padding:9px 7px}}
+@media(max-width:360px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><div class="wrap top"><a class="brand" href="#">Mr.Amir<small>ONLINE MARKETPLACE</small></a><nav><a href="#products">محصولات</a><a href="#seller">فروشندگان</a><a href="#cart">سبد خرید <span id="cartCount">۰</span></a></nav><a href="#account"><button class="secondary">حساب کاربری</button></a></div></header>
+<main class="wrap">
+<section class="hero"><span class="eyebrow">بازار آنلاین Mr.Amir</span><h1>خرید هوشمند،<br>انتخابی متفاوت</h1><p>محصولات متنوع را در یک بازار آنلاین پیدا کن. نسخه نمایشی فروشگاه آماده بررسی و توسعه است.</p><div class="actions"><a href="#products"><button>مشاهده محصولات</button></a><a href="#seller"><button class="secondary">همکاری با ما</button></a></div></section>
+<section class="section" id="products"><div class="heading"><h2>محصولات فروشگاه</h2><span class="muted">نمونه نمایشی</span></div><div class="tools"><input id="search" type="search" placeholder="جست‌وجوی محصول..." aria-label="جست‌وجوی محصول"></div><div class="cats" id="categories"></div><div class="grid" id="productGrid"></div><div class="notice">توجه: کالاهای این صفحه نمونه هستند و هنوز به موجودی واقعی فروشندگان متصل نشده‌اند.</div></section>
+<section class="section cols">
+<div class="panel" id="cart"><h3>سبد خرید</h3><div id="cartItems" class="muted">سبد خرید خالی است.</div><p id="total" class="price"></p><button onclick="checkout()">ادامه و ثبت سفارش</button><p class="muted">پرداخت آنلاین در این نسخه فعال نیست.</p></div>
+<div class="panel" id="account"><h3>حساب کاربری</h3><p>ثبت‌نام و ورود امن پس از اتصال و تنظیم پروژه احراز هویت فعال می‌شود.</p><p class="muted">برای حفظ امنیت، ورود نمایشی یا ذخیره رمز عبور در مرورگر انجام نمی‌دهیم.</p></div>
+<div class="panel" id="seller"><h3>همکاری با Mr.Amir</h3><p>برای شروع همکاری فروشندگی، اطلاعات تماس و مدارک کسب‌وکار باید از طریق فرایند امن ثبت شوند.</p><button onclick="sellerInfo()">اطلاعات بیشتر</button></div>
+</section>
+</main>
+<footer><div class="wrap">© Mr.Amir — بازار آنلاین | نسخه نمایشی</div></footer><div id="toast" role="status" aria-live="polite"></div>
 <script>
-const SUPABASE_URL = 'آدرس Project URL خودت';
-const SUPABASE_KEY = 'کلید sb_publishable خودت';
-
-const supabaseClient = window.supabase.createClient(
-  SUPABASE_URL,
-  SUPABASE_KEY
-);
-</script><script>
-const SUPABASE_URL = 'آدرس Project URL خودت';
-const SUPABASE_KEY = 'کلید sb_publishable خودت';
-
-const supabaseClient = window.supabase.createClient(
-  SUPABASE_URL,
-  SUPABASE_KEY
-);
+const products=[
+{id:1,name:"هدفون بی‌سیم",category:"دیجیتال",price:1850000,icon:"🎧",desc:"نمونه محصول دیجیتال"},
+{id:2,name:"ساعت هوشمند",category:"دیجیتال",price:2400000,icon:"⌚",desc:"نمونه محصول دیجیتال"},
+{id:3,name:"کیف روزمره",category:"مد و پوشاک",price:890000,icon:"👜",desc:"نمونه محصول پوشاک"},
+{id:4,name:"کفش اسپرت",category:"مد و پوشاک",price:1750000,icon:"👟",desc:"نمونه محصول پوشاک"},
+{id:5,name:"چراغ دکوراتیو",category:"خانه و زندگی",price:650000,icon:"💡",desc:"نمونه محصول خانه"},
+{id:6,name:"ماگ سرامیکی",category:"خانه و زندگی",price:290000,icon:"☕",desc:"نمونه محصول خانه"},
+{id:7,name:"کتاب آموزشی",category:"کتاب و آموزش",price:320000,icon:"📚",desc:"نمونه محصول آموزشی"},
+{id:8,name:"کوله‌پشتی",category:"لوازم جانبی",price:990000,icon:"🎒",desc:"نمونه محصول جانبی"}
+];
+let selected="همه",cart={};
+const fa=n=>Number(n).toLocaleString("fa-IR");
+function toast(t){const el=document.getElementById("toast");el.textContent=t;el.style.display="block";clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>el.style.display="none",2600)}
+function renderCategories(){const names=["همه",...new Set(products.map(p=>p.category))];document.getElementById("categories").innerHTML=names.map(c=>'<button class="cat '+(selected===c?'active':'')+'" data-cat="'+c+'">'+c+'</button>').join("");document.querySelectorAll("[data-cat]").forEach(b=>b.addEventListener("click",()=>{selected=b.dataset.cat;renderCategories();renderProducts()}))}
+function renderProducts(){const q=document.getElementById("search").value.trim().toLowerCase();const list=products.filter(p=>(selected==="همه"||p.category===selected)&&(p.name.toLowerCase().includes(q)||p.category.toLowerCase().includes(q)));document.getElementById("productGrid").innerHTML=list.length?list.map(p=>'<article class="product"><div class="symbol">'+p.icon+'</div><h3>'+p.name+'</h3><span class="muted">'+p.category+' · '+p.desc+'</span><div class="price">'+fa(p.price)+' تومان</div><button data-add="'+p.id+'">افزودن به سبد</button></article>').join(""):'<p class="muted">محصولی پیدا نشد.</p>';document.querySelectorAll("[data-add]").forEach(b=>b.addEventListener("click",()=>add(Number(b.dataset.add))))}
+function add(id){cart[id]=(cart[id]||0)+1;renderCart();toast("به سبد خرید اضافه شد")}
+function change(id,d){cart[id]=(cart[id]||0)+d;if(cart[id]<=0)delete cart[id];renderCart()}
+function renderCart(){const ids=Object.keys(cart);document.getElementById("cartCount").textContent=fa(ids.reduce((s,id)=>s+cart[id],0));document.getElementById("cartItems").innerHTML=ids.length?ids.map(id=>{const p=products.find(x=>x.id===Number(id));return '<div class="cartrow"><span>'+p.name+' × '+fa(cart[id])+'</span><span><button class="secondary" data-change="'+id+':-1">−</button><button class="secondary" data-change="'+id+':1">+</button></span></div>'}).join(""):'سبد خرید خالی است.';const total=ids.reduce((s,id)=>s+products.find(p=>p.id===Number(id)).price*cart[id],0);document.getElementById("total").textContent=ids.length?"جمع آزمایشی: "+fa(total)+" تومان":"";document.querySelectorAll("[data-change]").forEach(b=>b.addEventListener("click",()=>{const [id,d]=b.dataset.change.split(":");change(Number(id),Number(d))}))}
+function checkout(){toast("ثبت سفارش و پرداخت هنوز راه‌اندازی نشده است.")}
+function sellerInfo(){toast("فرم فروشندگی پس از راه‌اندازی سرور فعال می‌شود.")}
+document.getElementById("search").addEventListener("input",renderProducts);renderCategories();renderProducts();renderCart();
 </script>
-</script></body></html>
+</body></html>
