@@ -45,6 +45,16 @@ async function auth(req,res,next){
 }
 function admin(req,res,next){if(req.user.role!=='admin')return res.status(403).json({error:'دسترسی مدیر لازم است'});next();}
 const asyncRoute=fn=>(req,res,next)=>Promise.resolve(fn(req,res,next)).catch(next);
+async function expirePendingOrders(client){
+  const expired=await client.query("SELECT id FROM orders WHERE status='pending_payment' AND reserved_until IS NOT NULL AND reserved_until<=now() FOR UPDATE SKIP LOCKED");
+  for(const order of expired.rows){
+    const lines=await client.query("SELECT product_id, SUM(quantity)::int AS quantity FROM order_items WHERE order_id=$1 AND product_id IS NOT NULL GROUP BY product_id",[order.id]);
+    for(const line of lines.rows) await client.query("UPDATE products SET stock=stock+$2 WHERE id=$1",[line.product_id,line.quantity]);
+    await client.query("UPDATE orders SET status='expired' WHERE id=$1 AND status='pending_payment'",[order.id]);
+    await client.query("UPDATE payment_attempts SET status='failed' WHERE order_id=$1 AND status='pending'",[order.id]);
+  }
+}
+
 
 app.post('/api/register',asyncRoute(async(req,res)=>{
   const name=String(req.body.name||'').trim().slice(0,100);
@@ -71,7 +81,7 @@ app.get('/api/me',asyncRoute(async(req,res)=>{
   res.json({user:safe(rows[0])});
 }));
 app.get('/api/products',asyncRoute(async(req,res)=>{
-  const {rows}=await pool.query("SELECT p.id,p.name,p.category,p.price,p.stock,u.name AS seller,p.seller_id AS \"sellerId\" FROM products p JOIN users u ON u.id=p.seller_id WHERE p.approved=true AND p.active=true ORDER BY p.created_at DESC");
+  const {rows}=await pool.query("SELECT p.id,p.name,p.category,p.price,p.stock,u.name AS seller,p.seller_id AS \"sellerId\" FROM products p JOIN users u ON u.id=p.seller_id WHERE p.approved=true AND p.active=true AND p.stock>0 ORDER BY p.created_at DESC");
   res.json(rows);
 }));
 app.post('/api/seller-request',auth,asyncRoute(async(req,res)=>{
@@ -95,21 +105,30 @@ app.post('/api/products',auth,asyncRoute(async(req,res)=>{
 app.post('/api/orders',auth,asyncRoute(async(req,res)=>{
   const items=Array.isArray(req.body.items)?req.body.items:[];
   if(!items.length||items.length>50)return res.status(400).json({error:'سبد خرید خالی یا نامعتبر است'});
+  const quantities=new Map();
+  for(const item of items){
+    const id=Number(item.id),qty=Number(item.qty);
+    if(!Number.isSafeInteger(id)||id<1||!Number.isSafeInteger(qty)||qty<1||qty>100)return res.status(400).json({error:'تعداد یا شناسه کالا نامعتبر است'});
+    quantities.set(id,(quantities.get(id)||0)+qty);
+  }
+  if([...quantities.values()].some(q=>q>100))return res.status(400).json({error:'تعداد یک کالا بیش از حد مجاز است'});
   const client=await pool.connect();
   try{
     await client.query('BEGIN');
+    await expirePendingOrders(client);
     const lines=[];let total=0;
-    for(const item of items){
-      const qty=Math.floor(Number(item.qty));
-      if(!Number.isSafeInteger(qty)||qty<1||qty>100)throw Object.assign(new Error('تعداد کالا نامعتبر است'),{status:400});
-      const {rows}=await client.query('SELECT p.id,p.name,p.price,p.stock,p.seller_id,u.name AS seller FROM products p JOIN users u ON u.id=p.seller_id WHERE p.id=$1 AND p.approved=true AND p.active=true FOR UPDATE OF p',[Number(item.id)]);
+    for(const [productId,qty] of quantities){
+      const {rows}=await client.query('SELECT p.id,p.name,p.price,p.stock,p.seller_id,u.name AS seller FROM products p JOIN users u ON u.id=p.seller_id WHERE p.id=$1 AND p.approved=true AND p.active=true FOR UPDATE OF p',[productId]);
       const p=rows[0];if(!p||p.stock<qty)throw Object.assign(new Error('کالا موجود نیست یا موجودی کافی ندارد'),{status:400});
+      const stock=await client.query('UPDATE products SET stock=stock-$2 WHERE id=$1 AND stock>=$2 RETURNING id',[productId,qty]);
+      if(!stock.rowCount)throw Object.assign(new Error('موجودی کالا تغییر کرده است؛ سبد را تازه‌سازی کنید'),{status:409});
       lines.push({productId:p.id,name:p.name,qty,unitPrice:p.price,seller:p.seller,sellerId:p.seller_id});total+=Number(p.price)*qty;
     }
-    const {rows}=await client.query("INSERT INTO orders(user_id,total_amount,currency,status) VALUES($1,$2,'IRT','pending_payment') RETURNING id,total_amount,status,created_at",[req.user.id,total]);
+    if(!Number.isSafeInteger(total)||total<=0)throw Object.assign(new Error('مبلغ سفارش معتبر نیست'),{status:400});
+    const {rows}=await client.query("INSERT INTO orders(user_id,total_amount,currency,status,reserved_until) VALUES($1,$2,'IRT','pending_payment',now()+interval '30 minutes') RETURNING id,total_amount,status,created_at,reserved_until",[req.user.id,total]);
     for(const line of lines)await client.query('INSERT INTO order_items(order_id,product_id,seller_id,product_name,quantity,unit_price) VALUES($1,$2,$3,$4,$5,$6)',[rows[0].id,line.productId,line.sellerId,line.name,line.qty,line.unitPrice]);
     await client.query('COMMIT');
-    res.json({ok:true,order:{id:rows[0].id,items:lines,total:Number(rows[0].total_amount),status:rows[0].status,createdAt:rows[0].created_at},message:'سفارش ثبت شد و آماده پرداخت است.'});
+    res.json({ok:true,order:{id:rows[0].id,items:lines,total:Number(rows[0].total_amount),status:rows[0].status,createdAt:rows[0].created_at,reservedUntil:rows[0].reserved_until},message:'موجودی کالا برای ۳۰ دقیقه رزرو شد. سفارش را در این مهلت پرداخت کنید.'});
   }catch(e){await client.query('ROLLBACK');res.status(e.status||500).json({error:e.status?e.message:'ثبت سفارش انجام نشد'});}
   finally{client.release();}
 }));
