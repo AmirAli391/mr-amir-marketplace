@@ -14,9 +14,14 @@ const DB = path.join(__dirname, 'data.json');
 function load() {
   if (!fs.existsSync(DB)) fs.writeFileSync(DB, JSON.stringify({
     users: [], products: [
-      {id:1,name:'هدفون بی‌سیم',category:'موبایل و دیجیتال',price:1250000,stock:12,seller:'Mr.Amir',approved:true},
-      {id:2,name:'کوله‌پشتی روزمره',category:'مد و پوشاک',price:890000,stock:8,seller:'Mr.Amir',approved:true},
-      {id:3,name:'چراغ مطالعه',category:'خانه و آشپزخانه',price:460000,stock:20,seller:'Mr.Amir',approved:true}
+      {id:1,name:'هدفون بی‌سیم',category:'دیجیتال',price:1850000,stock:12,seller:'Mr.Amir',approved:true},
+      {id:2,name:'ساعت هوشمند',category:'دیجیتال',price:2400000,stock:8,seller:'Mr.Amir',approved:true},
+      {id:3,name:'کیف روزمره',category:'مد و پوشاک',price:890000,stock:10,seller:'Mr.Amir',approved:true},
+      {id:4,name:'کفش اسپرت',category:'مد و پوشاک',price:1750000,stock:7,seller:'Mr.Amir',approved:true},
+      {id:5,name:'چراغ دکوراتیو',category:'خانه و زندگی',price:650000,stock:15,seller:'Mr.Amir',approved:true},
+      {id:6,name:'ماگ سرامیکی',category:'خانه و زندگی',price:290000,stock:20,seller:'Mr.Amir',approved:true},
+      {id:7,name:'کتاب آموزشی',category:'کتاب و آموزش',price:320000,stock:30,seller:'Mr.Amir',approved:true},
+      {id:8,name:'کوله‌پشتی',category:'لوازم جانبی',price:990000,stock:9,seller:'Mr.Amir',approved:true}
     ], orders: [], sellerRequests: []
   }, null, 2));
   return JSON.parse(fs.readFileSync(DB, 'utf8'));
