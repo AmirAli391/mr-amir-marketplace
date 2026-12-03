@@ -348,4 +348,5 @@ app.post('/api/seller/payout-requests',auth,asyncRoute(async(req,res)=>{
 app.get('/health',asyncRoute(async(req,res)=>{await pool.query('SELECT 1');res.json({ok:true,app:'Mr.Amir',database:'connected'});}));
 app.use((err,req,res,next)=>{console.error(err);res.status(500).json({error:'خطای داخلی سرور'});});
 
-initDb().then(()=>app.listen(PORT,'0.0.0.0',()=>console.log('Mr.Amir API listening on '+PORT))).catch(err=>{console.error('Database initialization failed:',err);process.exit(1);});
+const dbReady=initDb().then(()=>{if(process.env.CLOUDFLARE_WORKER!=='true')app.listen(PORT,'0.0.0.0',()=>console.log('Mr.Amir API listening on '+PORT));}).catch(err=>{console.error('Database initialization failed:',err);if(process.env.CLOUDFLARE_WORKER!=='true')process.exit(1);throw err;});
+module.exports={app,dbReady};
