@@ -85,7 +85,7 @@ app.get('/api/products',asyncRoute(async(req,res)=>{
   try{
     await client.query('BEGIN');
     await expirePendingOrders(client);
-    const {rows}=await client.query("SELECT p.id,p.name,p.category,p.price,p.stock,u.name AS seller,p.seller_id AS \\\"sellerId\\\" FROM products p JOIN users u ON u.id=p.seller_id WHERE p.approved=true AND p.active=true AND p.stock>0 ORDER BY p.created_at DESC");
+    const {rows}=await client.query("SELECT p.id,p.name,p.category,p.price,p.stock,u.name AS seller,p.seller_id AS \"sellerId\" FROM products p JOIN users u ON u.id=p.seller_id WHERE p.approved=true AND p.active=true AND p.stock>0 ORDER BY p.created_at DESC");
     await client.query('COMMIT');
     res.json(rows);
   }catch(e){await client.query('ROLLBACK');throw e;}finally{client.release();}
