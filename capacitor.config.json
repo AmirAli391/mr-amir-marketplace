@@ -1,0 +1,8 @@
+{
+  "appId": "ir.mramir.marketplace",
+  "appName": "Mr.Amir",
+  "webDir": ".",
+  "server": {
+    "androidScheme": "https"
+  }
+}
