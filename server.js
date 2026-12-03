@@ -96,7 +96,7 @@ app.post('/api/orders',auth,asyncRoute(async(req,res)=>{
     const {rows}=await client.query("INSERT INTO orders(user_id,total_amount,currency,status) VALUES($1,$2,'IRT','pending_payment') RETURNING id,total_amount,status,created_at",[req.user.id,total]);
     for(const line of lines)await client.query('INSERT INTO order_items(order_id,product_id,seller_id,product_name,quantity,unit_price) VALUES($1,$2,$3,$4,$5,$6)',[rows[0].id,line.productId,line.sellerId,line.name,line.qty,line.unitPrice]);
     await client.query('COMMIT');
-    res.json({ok:true,order:{id:rows[0].id,items:lines,total:Number(rows[0].total_amount),status:rows[0].status,createdAt:rows[0].created_at},message:'سفارش ثبت شد؛ برای پرداخت باید درگاه بانکی متصل شود.'});
+    res.json({ok:true,order:{id:rows[0].id,items:lines,total:Number(rows[0].total_amount),status:rows[0].status,createdAt:rows[0].created_at},message:'سفارش ثبت شد و آماده پرداخت است.'});
   }catch(e){await client.query('ROLLBACK');res.status(e.status||500).json({error:e.status?e.message:'ثبت سفارش انجام نشد'});}
   finally{client.release();}
 }));
@@ -153,7 +153,7 @@ app.post('/api/orders/:id/pay',auth,asyncRoute(async(req,res)=>{
     }
     const amountToman=Number(order.total_amount);
     const amountRial=amountToman*10;
-    if(!Number.isSafeInteger(amountToman)||!Number.isSafeInteger(amountRial)||amountRial<=0){
+    if(!Number.isSafeInteger(amountToman)||!Number.isSafeInteger(amountRial)||amountRial<10000){
       await client.query('ROLLBACK');
       return res.status(400).json({error:'مبلغ سفارش برای درگاه معتبر نیست'});
     }
