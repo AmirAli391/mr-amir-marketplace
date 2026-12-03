@@ -309,6 +309,14 @@ app.post('/api/admin/products/:id/approve',auth,admin,asyncRoute(async(req,res)=
   const r=await pool.query('UPDATE products SET approved=true WHERE id=$1 RETURNING id',[req.params.id]);
   if(!r.rowCount)return res.status(404).json({error:'کالا پیدا نشد'});res.json({ok:true});
 }));
+app.post('/api/admin/payouts/:id/mark-paid',auth,admin,asyncRoute(async(req,res)=>{
+  const payoutId=Number(req.params.id);
+  const reference=String(req.body.providerReference||'').trim().slice(0,160);
+  if(!Number.isSafeInteger(payoutId)||payoutId<1||!reference)return res.status(400).json({error:'شناسه درخواست و شماره پیگیری انتقال بانکی لازم است'});
+  const result=await pool.query("UPDATE payout_requests SET status='paid',provider_reference=$2,processed_at=now() WHERE id=$1 AND status='pending' RETURNING id,amount,status,provider_reference,processed_at",[payoutId,reference]);
+  if(!result.rowCount)return res.status(409).json({error:'درخواست پیدا نشد یا قبلاً پردازش شده است'});
+  res.json({ok:true,payout:result.rows[0],message:'وضعیت درخواست ثبت شد؛ این عملیات انتقال بانکی انجام نمی‌دهد.'});
+}));
 app.post('/api/seller/payout-requests',auth,asyncRoute(async(req,res)=>{
   if(req.user.role!=='seller')return res.status(403).json({error:'این بخش مخصوص فروشندگان تأییدشده است'});
   const amount=Number(req.body.amount);
