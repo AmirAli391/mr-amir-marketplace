@@ -36,25 +36,16 @@ footer{border-top:1px solid var(--line);margin-top:25px;padding:25px 0;color:var
 <header><div class="wrap top"><a class="brand" href="#">Mr.Amir<small>ONLINE MARKETPLACE</small></a><nav><a href="#products">محصولات</a><a href="#seller">فروشندگان</a><a href="#cart">سبد خرید <span id="cartCount">۰</span></a></nav><a href="#account"><button class="secondary">حساب کاربری</button></a></div></header>
 <main class="wrap">
 <section class="hero"><span class="eyebrow">بازار آنلاین Mr.Amir</span><h1>خرید هوشمند،<br>انتخابی متفاوت</h1><p>محصولات متنوع را در یک بازار آنلاین پیدا کن. نسخه نمایشی فروشگاه آماده بررسی و توسعه است.</p><div class="actions"><a href="#products"><button>مشاهده محصولات</button></a><a href="#seller"><button class="secondary">همکاری با ما</button></a></div></section>
-<section class="section" id="products"><div class="heading"><h2>محصولات فروشگاه</h2><span class="muted">نمونه نمایشی</span></div><div class="tools"><input id="search" type="search" placeholder="جست‌وجوی محصول..." aria-label="جست‌وجوی محصول"></div><div class="cats" id="categories"></div><div class="grid" id="productGrid"></div><div class="notice">توجه: کالاهای این صفحه نمونه هستند و هنوز به موجودی واقعی فروشندگان متصل نشده‌اند.</div></section>
+<section class="section" id="products"><div class="heading"><h2>محصولات فروشگاه</h2><span class="muted">کالاهای تأییدشده فروشندگان</span></div><div class="tools"><input id="search" type="search" placeholder="جست‌وجوی محصول..." aria-label="جست‌وجوی محصول"></div><div class="cats" id="categories"></div><div class="grid" id="productGrid"></div><div class="notice">فقط کالاهای ثبت‌شده و تأییدشده فروشندگان در این فهرست نمایش داده می‌شوند.</div></section>
 <section class="section cols">
-<div class="panel" id="cart"><h3>سبد خرید</h3><div id="cartItems" class="muted">سبد خرید خالی است.</div><p id="total" class="price"></p><button onclick="checkout()">ادامه و ثبت سفارش</button><p class="muted">پرداخت آنلاین در این نسخه فعال نیست.</p></div>
+<div class="panel" id="cart"><h3>سبد خرید</h3><div id="cartItems" class="muted">سبد خرید خالی است.</div><p id="total" class="price"></p><button onclick="checkout()">ادامه و ثبت سفارش</button><p class="muted">پرداخت آنلاین از طریق زرین‌پال انجام می‌شود؛ سفارش فقط پس از تأیید درگاه پرداخت‌شده محسوب می‌شود.</p></div>
 <div class="panel" id="account"><h3>حساب کاربری</h3><div id="accountStatus" class="muted">برای ثبت سفارش وارد حساب شوید.</div><div id="authForms"><input id="regName" placeholder="نام و نام خانوادگی"><input id="regEmail" type="email" placeholder="ایمیل"><input id="regPassword" type="password" minlength="8" placeholder="رمز عبور (حداقل ۸ کاراکتر)"><button onclick="registerUser()">ساخت حساب</button><hr style="border-color:#40371e;margin:18px 0"><input id="loginEmail" type="email" placeholder="ایمیل"><input id="loginPassword" type="password" placeholder="رمز عبور"><button onclick="loginUser()">ورود</button></div><button class="secondary" id="logoutBtn" style="display:none" onclick="logoutUser()">خروج از حساب</button></div>
 <div class="panel" id="seller"><h3>فروشندگی در سراسر ایران</h3><p>از هر استان ایران می‌توانی درخواست فروشندگی بدهی. ثبت درخواست رایگان است و پس از بررسی مدیر، امکان ثبت محصول فعال می‌شود.</p><input id="businessName" placeholder="نام فروشگاه یا کسب‌وکار"><input id="sellerProvince" placeholder="استان (مثلاً فارس)"><input id="sellerCity" placeholder="شهر"><input id="sellerPhone" type="tel" inputmode="tel" placeholder="شماره تماس برای هماهنگی"><button onclick="requestSeller()">ثبت درخواست رایگان فروشندگی</button><p class="muted">ثبت درخواست به معنی تأیید خودکار یا تضمین فروش نیست.</p></div>
 </section>
 </main>
-<footer><div class="wrap">© Mr.Amir — بازار آنلاین | نسخه نمایشی</div></footer><div id="toast" role="status" aria-live="polite"></div>
+<footer><div class="wrap">© Mr.Amir — بازار آنلاین</div></footer><div id="toast" role="status" aria-live="polite"></div>
 <script>
-const products=[
-{id:1,name:"هدفون بی‌سیم",category:"دیجیتال",price:1850000,icon:"🎧",desc:"نمونه محصول دیجیتال"},
-{id:2,name:"ساعت هوشمند",category:"دیجیتال",price:2400000,icon:"⌚",desc:"نمونه محصول دیجیتال"},
-{id:3,name:"کیف روزمره",category:"مد و پوشاک",price:890000,icon:"👜",desc:"نمونه محصول پوشاک"},
-{id:4,name:"کفش اسپرت",category:"مد و پوشاک",price:1750000,icon:"👟",desc:"نمونه محصول پوشاک"},
-{id:5,name:"چراغ دکوراتیو",category:"خانه و زندگی",price:650000,icon:"💡",desc:"نمونه محصول خانه"},
-{id:6,name:"ماگ سرامیکی",category:"خانه و زندگی",price:290000,icon:"☕",desc:"نمونه محصول خانه"},
-{id:7,name:"کتاب آموزشی",category:"کتاب و آموزش",price:320000,icon:"📚",desc:"نمونه محصول آموزشی"},
-{id:8,name:"کوله‌پشتی",category:"لوازم جانبی",price:990000,icon:"🎒",desc:"نمونه محصول جانبی"}
-];
+let products=[];
 let selected="همه",cart={};
 const fa=n=>Number(n).toLocaleString("fa-IR");
 function toast(t){const el=document.getElementById("toast");el.textContent=t;el.style.display="block";clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>el.style.display="none",2600)}
@@ -69,9 +60,11 @@ async function registerUser(){try{const data=await api("/api/register",{method:"
 async function loginUser(){try{const data=await api("/api/login",{method:"POST",body:JSON.stringify({email:document.getElementById("loginEmail").value.trim(),password:document.getElementById("loginPassword").value})});showAccount(data.user);toast("با موفقیت وارد شدید")}catch(e){toast(e.message)}}
 async function logoutUser(){try{await api("/api/logout",{method:"POST",body:"{}"});showAccount(null);toast("از حساب خارج شدید")}catch(e){toast(e.message)}}
 async function requestSeller(){try{const data=await api("/api/seller-request",{method:"POST",body:JSON.stringify({businessName:document.getElementById("businessName").value.trim(),province:document.getElementById("sellerProvince").value.trim(),city:document.getElementById("sellerCity").value.trim(),phone:document.getElementById("sellerPhone").value.trim()})});toast(data.message)}catch(e){toast(e.message)}}
-async function checkout(){try{const items=Object.entries(cart).map(([id,qty])=>({id:Number(id),qty}));if(!items.length)return toast("سبد خرید خالی است");const data=await api("/api/orders",{method:"POST",body:JSON.stringify({items})});toast(data.message||"سفارش ثبت شد");cart={};renderCart()}catch(e){toast(e.message)}}
+async function checkout(){try{const items=Object.entries(cart).map(([id,qty])=>({id:Number(id),qty}));if(!items.length)return toast("سبد خرید خالی است");const created=await api("/api/orders",{method:"POST",body:JSON.stringify({items})});const payment=await api("/api/orders/"+created.order.id+"/pay",{method:"POST",body:"{}"});if(!payment.paymentUrl)throw new Error("لینک پرداخت دریافت نشد");window.location.assign(payment.paymentUrl)}catch(e){toast(e.message)}}
+async function loadProducts(){try{const rows=await api("/api/products");products=rows.map(p=>({...p,icon:"🛍️",desc:"فروشنده: "+p.seller}));}catch(e){products=[];}renderCategories();renderProducts();renderCart();}
+function showPaymentResult(){const state=new URLSearchParams(window.location.search).get("payment");if(state==="success")toast("پرداخت با موفقیت تأیید شد");else if(state==="cancelled")toast("پرداخت لغو شد");else if(state==="failed")toast("پرداخت تأیید نشد");else if(state==="verification_error")toast("بررسی پرداخت موقتاً با خطا روبه‌رو شد؛ وضعیت سفارش را پیگیری کنید");}
 async function checkSession(){try{const data=await api("/api/me");showAccount(data.user||null)}catch(e){showAccount(null)}}
-document.getElementById("search").addEventListener("input",renderProducts);renderCategories();renderProducts();renderCart();checkSession();
+document.getElementById("search").addEventListener("input",renderProducts);loadProducts();checkSession();showPaymentResult();
 </script>
 <script>
 if ("serviceWorker" in navigator) { window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {})); }
