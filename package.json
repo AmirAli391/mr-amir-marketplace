@@ -7,9 +7,10 @@
   "scripts": {
     "start": "node server.js",
     "cap:sync": "npm run build:web && cap sync android",
-    "build": "node --check server.js && node --check db.js",
+    "build": "node --check server.js && node --check db.js && node --check build-web.js && node test-frontend.js",
     "build:web": "node build-web.js",
-    "android:init": "npm run build:web && cap add android"
+    "android:init": "npm run build:web && cap add android",
+    "test": "npm run build"
   },
   "engines": {
     "node": ">=18"
