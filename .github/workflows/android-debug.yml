@@ -16,6 +16,7 @@ jobs:
           distribution: temurin
           java-version: '17'
       - run: npm install
+      - run: npm run build
       - run: mkdir -p www/icons && cp index.html manifest.webmanifest sw.js www/ && cp icons/icon.svg www/icons/icon.svg
       - run: npx cap add android
       - run: npx cap sync android
