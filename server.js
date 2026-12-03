@@ -93,7 +93,7 @@ app.post('/api/orders',auth,asyncRoute(async(req,res)=>{
       const p=rows[0];if(!p||p.stock<qty)throw Object.assign(new Error('کالا موجود نیست یا موجودی کافی ندارد'),{status:400});
       lines.push({productId:p.id,name:p.name,qty,unitPrice:p.price,seller:p.seller,sellerId:p.seller_id});total+=Number(p.price)*qty;
     }
-    const {rows}=await client.query("INSERT INTO orders(user_id,total_amount,currency,status) VALUES($1,$2,'IRR','pending_payment') RETURNING id,total_amount,status,created_at",[req.user.id,total]);
+    const {rows}=await client.query("INSERT INTO orders(user_id,total_amount,currency,status) VALUES($1,$2,'IRT','pending_payment') RETURNING id,total_amount,status,created_at",[req.user.id,total]);
     for(const line of lines)await client.query('INSERT INTO order_items(order_id,product_id,seller_id,product_name,quantity,unit_price) VALUES($1,$2,$3,$4,$5,$6)',[rows[0].id,line.productId,line.sellerId,line.name,line.qty,line.unitPrice]);
     await client.query('COMMIT');
     res.json({ok:true,order:{id:rows[0].id,items:lines,total:Number(rows[0].total_amount),status:rows[0].status,createdAt:rows[0].created_at},message:'سفارش ثبت شد؛ برای پرداخت باید درگاه بانکی متصل شود.'});
