@@ -10,13 +10,26 @@ if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL must be configured'
 if (process.env.NODE_ENV === 'production' && !process.env.SESSION_SECRET) throw new Error('SESSION_SECRET must be configured in production');
 if (process.env.NODE_ENV === 'production') app.set('trust proxy', 1);
 
+const corsOrigins = new Set(String(process.env.CORS_ORIGINS || 'https://localhost').split(',').map(v=>v.trim()).filter(Boolean));
+app.use((req,res,next)=>{
+  const origin=req.headers.origin;
+  if(origin && corsOrigins.has(origin)){
+    res.setHeader('Access-Control-Allow-Origin',origin);
+    res.setHeader('Vary','Origin');
+    res.setHeader('Access-Control-Allow-Credentials','true');
+    res.setHeader('Access-Control-Allow-Headers','Content-Type');
+    res.setHeader('Access-Control-Allow-Methods','GET,POST,OPTIONS');
+  }
+  if(req.method==='OPTIONS') return res.sendStatus(origin && corsOrigins.has(origin) ? 204 : 403);
+  next();
+});
 app.use(express.json({limit:'1mb'}));
 app.use(express.urlencoded({extended:true}));
 app.use(session({
   store: new pgSession({ pool, tableName:'user_sessions', createTableIfMissing:true }),
   secret: process.env.SESSION_SECRET || 'local-development-only-secret-change-me',
   resave:false, saveUninitialized:false,
-  cookie:{httpOnly:true,sameSite:'lax',secure:process.env.NODE_ENV==='production',maxAge:7*24*60*60*1000}
+  cookie:{httpOnly:true,sameSite:process.env.NODE_ENV==='production'?'none':'lax',secure:process.env.NODE_ENV==='production',maxAge:7*24*60*60*1000}
 }));
 app.use(express.static(require('path').join(__dirname,'public')));
 app.get('/',(req,res)=>res.sendFile(require('path').join(__dirname,'index.html')));
