@@ -1,17 +1,20 @@
 services:
   - type: web
-    name: mr-amir-marketplace
-    runtime: docker
+    name: mr-amir-api
+    runtime: node
     plan: free
+    buildCommand: npm install
+    startCommand: npm start
     healthCheckPath: /health
+    autoDeploy: true
     envVars:
       - key: NODE_ENV
         value: production
-      - key: DATABASE_URL
-        sync: false
       - key: SESSION_SECRET
         generateValue: true
-      - key: ADMIN_EMAIL
+      - key: DATABASE_URL
         sync: false
-      - key: PGPOOL_MAX
-        value: "5"
+      - key: CORS_ORIGINS
+        value: https://amirali391.github.io,https://localhost
+      - key: ZARINPAL_SANDBOX
+        value: "true"
