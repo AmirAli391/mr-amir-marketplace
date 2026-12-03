@@ -164,6 +164,7 @@ app.post('/api/orders/:id/pay',auth,asyncRoute(async(req,res)=>{
   const client=await pool.connect();
   try{
     await client.query('BEGIN');
+    await expirePendingOrders(client);
     const orderResult=await client.query(
       "SELECT id,user_id,total_amount,currency,status FROM orders WHERE id=$1 AND user_id=$2 FOR UPDATE",
       [orderId,req.user.id]
@@ -228,7 +229,19 @@ app.get('/api/payments/zarinpal/callback',asyncRoute(async(req,res)=>{
   if(!payment)return res.redirect(resultUrl('failed'));
   if(payment.status==='paid')return res.redirect(resultUrl('success',payment.order_id));
   if(status!=='OK'){
-    await pool.query("UPDATE payment_attempts SET status='failed' WHERE id=$1 AND status='pending'",[payment.id]);
+    const cancelClient=await pool.connect();
+    try{
+      await cancelClient.query('BEGIN');
+      const lockedOrder=await cancelClient.query("SELECT id,status FROM orders WHERE id=$1 FOR UPDATE",[payment.order_id]);
+      const lockedPayment=await cancelClient.query("SELECT id,status FROM payment_attempts WHERE id=$1 FOR UPDATE",[payment.id]);
+      if(lockedOrder.rows[0]?.status==='pending_payment'){
+        const lines=await cancelClient.query("SELECT product_id,SUM(quantity)::int AS quantity FROM order_items WHERE order_id=$1 AND product_id IS NOT NULL GROUP BY product_id",[payment.order_id]);
+        for(const line of lines.rows)await cancelClient.query("UPDATE products SET stock=stock+$2 WHERE id=$1",[line.product_id,line.quantity]);
+        await cancelClient.query("UPDATE orders SET status='cancelled',reserved_until=NULL WHERE id=$1",[payment.order_id]);
+      }
+      if(lockedPayment.rows[0]?.status==='pending')await cancelClient.query("UPDATE payment_attempts SET status='failed' WHERE id=$1",[payment.id]);
+      await cancelClient.query('COMMIT');
+    }catch(e){await cancelClient.query('ROLLBACK');throw e;}finally{cancelClient.release();}
     return res.redirect(resultUrl('cancelled',payment.order_id));
   }
   let verification;
@@ -254,11 +267,17 @@ app.get('/api/payments/zarinpal/callback',asyncRoute(async(req,res)=>{
     const locked=await client.query('SELECT id,order_id,status FROM payment_attempts WHERE id=$1 FOR UPDATE',[payment.id]);
     if(!locked.rowCount){await client.query('ROLLBACK');return res.redirect(resultUrl('failed',payment.order_id));}
     if(locked.rows[0].status!=='paid'){
+      const orderLock=await client.query("SELECT id,status FROM orders WHERE id=$1 FOR UPDATE",[payment.order_id]);
       await client.query(
         "UPDATE payment_attempts SET status='paid',ref_id=COALESCE($2,ref_id),verified_at=now() WHERE id=$1",
         [payment.id,verification?.data?.ref_id?String(verification.data.ref_id):null]
       );
-      await client.query("UPDATE orders SET status='paid' WHERE id=$1 AND status='pending_payment'",[payment.order_id]);
+      if(orderLock.rows[0]?.status==='pending_payment'){
+        await client.query("UPDATE orders SET status='paid',reserved_until=NULL WHERE id=$1",[payment.order_id]);
+      }else{
+        await client.query("UPDATE orders SET status='refund_required',reserved_until=NULL WHERE id=$1",[payment.order_id]);
+        console.error('Payment verified after inventory reservation ended; manual refund required for order',payment.order_id);
+      }
     }
     await client.query('COMMIT');
     return res.redirect(resultUrl('success',payment.order_id));
