@@ -54,8 +54,13 @@ app.get('/api/me',(req,res)=>{const u=db.users.find(x=>x.id===req.session.userId
 app.get('/api/products',(req,res)=>res.json(db.products.filter(p=>p.approved)));
 app.post('/api/seller-request',auth,(req,res)=>{
   if(req.user.role==='seller'||req.user.role==='admin') return res.json({ok:true,message:'حساب شما دسترسی فروشندگی دارد'});
-  if(!db.sellerRequests.some(x=>x.userId===req.user.id&&x.status==='pending')) db.sellerRequests.push({id:Date.now(),userId:req.user.id,name:req.body.businessName||req.user.name,status:'pending'});
-  save(); res.json({ok:true,message:'درخواست فروشندگی ثبت شد و منتظر بررسی مدیر است'});
+  const businessName=String(req.body.businessName||'').trim().slice(0,100);
+  const province=String(req.body.province||'').trim().slice(0,60);
+  const city=String(req.body.city||'').trim().slice(0,60);
+  const phone=String(req.body.phone||'').trim().slice(0,25);
+  if(!businessName||!province||!city||!phone) return res.status(400).json({error:'نام کسب‌وکار، استان، شهر و شماره تماس را کامل کنید'});
+  if(!db.sellerRequests.some(x=>x.userId===req.user.id&&x.status==='pending')) db.sellerRequests.push({id:Date.now(),userId:req.user.id,name:businessName,province,city,phone,status:'pending',createdAt:new Date().toISOString()});
+  save(); res.json({ok:true,message:'درخواست فروشندگی شما ثبت شد و پس از بررسی مدیر نتیجه اعلام می‌شود'});
 });
 app.post('/api/products',auth,(req,res)=>{
   if(!['seller','admin'].includes(req.user.role)) return res.status(403).json({error:'ابتدا باید فروشنده تأییدشده باشید'});
