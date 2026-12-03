@@ -48,8 +48,10 @@ async function initDb(){
       total_amount BIGINT NOT NULL CHECK(total_amount>0),
       currency VARCHAR(3) NOT NULL DEFAULT 'IRT',
       status VARCHAR(30) NOT NULL DEFAULT 'pending_payment',
+      reserved_until TIMESTAMPTZ,
       created_at TIMESTAMPTZ NOT NULL DEFAULT now()
     );
+    ALTER TABLE orders ADD COLUMN IF NOT EXISTS reserved_until TIMESTAMPTZ;
     CREATE TABLE IF NOT EXISTS order_items (
       id BIGSERIAL PRIMARY KEY,
       order_id BIGINT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
