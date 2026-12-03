@@ -8,3 +8,4 @@ coverage/
 dist/
 android/
 .DS_Store
+www/

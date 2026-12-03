@@ -1,0 +1,16 @@
+name: Validate marketplace
+on:
+  push:
+    branches: [main, setup/iran-launch-prep, cloudflare-worker-adapter]
+  pull_request:
+    branches: [main, setup/iran-launch-prep]
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install
+      - run: npm test
