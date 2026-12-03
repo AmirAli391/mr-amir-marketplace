@@ -1,0 +1,2 @@
+-- Reference schema. The application also creates these tables at startup via db.js.
+-- Keep schema changes versioned before production migrations.
