@@ -126,8 +126,23 @@ app.post('/api/seller/payout-requests',auth,asyncRoute(async(req,res)=>{
   if(req.user.role!=='seller')return res.status(403).json({error:'این بخش مخصوص فروشندگان تأییدشده است'});
   const amount=Number(req.body.amount);
   if(!Number.isSafeInteger(amount)||amount<=0)return res.status(400).json({error:'مبلغ درخواست معتبر نیست'});
-  const {rows}=await pool.query("INSERT INTO payout_requests(seller_id,amount,status) VALUES($1,$2,'pending') RETURNING id,amount,status,created_at",[req.user.id,amount]);
-  res.status(201).json({ok:true,payout:rows[0],message:'درخواست ثبت شد؛ پرداخت بانکی هنوز به ارائه‌دهنده تسویه متصل نیست.'});
+  const commission=Math.min(50,Math.max(0,Number(process.env.PLATFORM_COMMISSION_PERCENT||10)));
+  const client=await pool.connect();
+  try{
+    await client.query('BEGIN');
+    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))",['seller-payout-'+req.user.id]);
+    const balance=await client.query(`
+      SELECT GREATEST(
+        COALESCE((SELECT SUM(oi.quantity*oi.unit_price*(100-$2)/100) FROM order_items oi JOIN orders o ON o.id=oi.order_id WHERE oi.seller_id=$1 AND o.status='paid'),0)
+        - COALESCE((SELECT SUM(amount) FROM payout_requests WHERE seller_id=$1 AND status IN ('pending','paid')),0),
+      0) AS available
+    `,[req.user.id,commission]);
+    const available=Number(balance.rows[0].available);
+    if(amount>available){await client.query('ROLLBACK');return res.status(400).json({error:'موجودی قابل تسویه کافی نیست. فقط سفارش‌های پرداخت‌شده در محاسبه لحاظ می‌شوند.'});}
+    const {rows}=await client.query("INSERT INTO payout_requests(seller_id,amount,status) VALUES($1,$2,'pending') RETURNING id,amount,status,created_at",[req.user.id,amount]);
+    await client.query('COMMIT');
+    res.status(201).json({ok:true,payout:rows[0],message:'درخواست تسویه ثبت شد؛ انتقال بانکی تا اتصال ارائه‌دهنده تسویه انجام نمی‌شود.'});
+  }catch(e){await client.query('ROLLBACK');throw e;}finally{client.release();}
 }));
 app.get('/health',asyncRoute(async(req,res)=>{await pool.query('SELECT 1');res.json({ok:true,app:'Mr.Amir',database:'connected'});}));
 app.use((err,req,res,next)=>{console.error(err);res.status(500).json({error:'خطای داخلی سرور'});});
