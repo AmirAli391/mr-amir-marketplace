@@ -100,6 +100,142 @@ app.post('/api/orders',auth,asyncRoute(async(req,res)=>{
   }catch(e){await client.query('ROLLBACK');res.status(e.status||500).json({error:e.status?e.message:'ثبت سفارش انجام نشد'});}
   finally{client.release();}
 }));
+
+function zarinpalConfig(){
+  const merchantId=process.env.ZARINPAL_MERCHANT_ID;
+  const appBase=String(process.env.APP_BASE_URL||'').replace(/\/+$/,'');
+  if(!merchantId)throw new Error('ZARINPAL_MERCHANT_ID is not configured');
+  if(!appBase)throw new Error('APP_BASE_URL is not configured');
+  const parsed=new URL(appBase);
+  if(process.env.NODE_ENV==='production'&&parsed.protocol!=='https:')throw new Error('APP_BASE_URL must use HTTPS in production');
+  const sandbox=process.env.ZARINPAL_SANDBOX==='true';
+  return {
+    merchantId, appBase,
+    apiBase:sandbox?'https://sandbox.zarinpal.com':'https://payment.zarinpal.com',
+    startPay:sandbox?'https://sandbox.zarinpal.com/pg/StartPay/':'https://www.zarinpal.com/pg/StartPay/'
+  };
+}
+async function zarinpalPost(url,body){
+  const response=await fetch(url,{
+    method:'POST',
+    headers:{'Content-Type':'application/json','Accept':'application/json'},
+    body:JSON.stringify(body),
+    signal:AbortSignal.timeout(15000)
+  });
+  if(!response.ok)throw new Error('ZarinPal HTTP '+response.status);
+  return response.json();
+}
+app.post('/api/orders/:id/pay',auth,asyncRoute(async(req,res)=>{
+  const orderId=Number(req.params.id);
+  if(!Number.isSafeInteger(orderId)||orderId<1)return res.status(400).json({error:'شناسه سفارش نامعتبر است'});
+  const config=zarinpalConfig();
+  const client=await pool.connect();
+  try{
+    await client.query('BEGIN');
+    const orderResult=await client.query(
+      "SELECT id,user_id,total_amount,currency,status FROM orders WHERE id=$1 AND user_id=$2 FOR UPDATE",
+      [orderId,req.user.id]
+    );
+    const order=orderResult.rows[0];
+    if(!order){await client.query('ROLLBACK');return res.status(404).json({error:'سفارش پیدا نشد'});}
+    if(order.status==='paid'){await client.query('ROLLBACK');return res.status(409).json({error:'این سفارش قبلاً پرداخت شده است'});}
+    if(order.status!=='pending_payment'||order.currency!=='IRT'){
+      await client.query('ROLLBACK');
+      return res.status(400).json({error:'وضعیت یا واحد پول سفارش برای پرداخت معتبر نیست'});
+    }
+    const pending=await client.query(
+      "SELECT authority FROM payment_attempts WHERE order_id=$1 AND status='pending' ORDER BY id DESC LIMIT 1",
+      [order.id]
+    );
+    if(pending.rowCount){
+      await client.query('COMMIT');
+      return res.json({paymentUrl:config.startPay+encodeURIComponent(pending.rows[0].authority)});
+    }
+    const amountToman=Number(order.total_amount);
+    const amountRial=amountToman*10;
+    if(!Number.isSafeInteger(amountToman)||!Number.isSafeInteger(amountRial)||amountRial<=0){
+      await client.query('ROLLBACK');
+      return res.status(400).json({error:'مبلغ سفارش برای درگاه معتبر نیست'});
+    }
+    const callbackUrl=config.appBase+'/api/payments/zarinpal/callback';
+    const gateway=await zarinpalPost(config.apiBase+'/pg/v4/payment/request.json',{
+      merchant_id:config.merchantId,
+      amount:amountRial,
+      currency:'IRR',
+      description:'پرداخت سفارش شماره '+order.id+' در Mr.Amir',
+      callback_url:callbackUrl,
+      metadata:{email:req.user.email,order_id:String(order.id)}
+    });
+    if(gateway?.data?.code!==100||!gateway.data.authority){
+      await client.query('ROLLBACK');
+      console.error('ZarinPal request rejected for order',order.id,'code',gateway?.data?.code);
+      return res.status(502).json({error:'درخواست پرداخت از زرین‌پال پذیرفته نشد. کمی بعد دوباره تلاش کنید.'});
+    }
+    await client.query(
+      "INSERT INTO payment_attempts(order_id,user_id,authority,amount_toman,amount_rial,status) VALUES($1,$2,$3,$4,$5,'pending')",
+      [order.id,req.user.id,gateway.data.authority,amountToman,amountRial]
+    );
+    await client.query('COMMIT');
+    res.json({paymentUrl:config.startPay+encodeURIComponent(gateway.data.authority)});
+  }catch(e){
+    await client.query('ROLLBACK');
+    throw e;
+  }finally{client.release();}
+}));
+app.get('/api/payments/zarinpal/callback',asyncRoute(async(req,res)=>{
+  const config=zarinpalConfig();
+  const authority=String(req.query.Authority||'').trim().slice(0,64);
+  const status=String(req.query.Status||'');
+  const resultUrl=(state,orderId)=>config.appBase+'/?payment='+encodeURIComponent(state)+(orderId?'&order='+encodeURIComponent(orderId):'');
+  if(!authority)return res.redirect(resultUrl('failed'));
+  const found=await pool.query(
+    'SELECT id,order_id,amount_rial,status FROM payment_attempts WHERE authority=$1',
+    [authority]
+  );
+  const payment=found.rows[0];
+  if(!payment)return res.redirect(resultUrl('failed'));
+  if(payment.status==='paid')return res.redirect(resultUrl('success',payment.order_id));
+  if(status!=='OK'){
+    await pool.query("UPDATE payment_attempts SET status='failed' WHERE id=$1 AND status='pending'",[payment.id]);
+    return res.redirect(resultUrl('cancelled',payment.order_id));
+  }
+  let verification;
+  try{
+    verification=await zarinpalPost(config.apiBase+'/pg/v4/payment/verify.json',{
+      merchant_id:config.merchantId,
+      amount:Number(payment.amount_rial),
+      authority
+    });
+  }catch(e){
+    console.error('ZarinPal verification request failed for payment',payment.id,e.message);
+    return res.redirect(resultUrl('verification_error',payment.order_id));
+  }
+  const code=verification?.data?.code;
+  if(code!==100&&code!==101){
+    await pool.query("UPDATE payment_attempts SET status='failed' WHERE id=$1 AND status='pending'",[payment.id]);
+    console.error('ZarinPal verification rejected for payment',payment.id,'code',code);
+    return res.redirect(resultUrl('failed',payment.order_id));
+  }
+  const client=await pool.connect();
+  try{
+    await client.query('BEGIN');
+    const locked=await client.query('SELECT id,order_id,status FROM payment_attempts WHERE id=$1 FOR UPDATE',[payment.id]);
+    if(!locked.rowCount){await client.query('ROLLBACK');return res.redirect(resultUrl('failed',payment.order_id));}
+    if(locked.rows[0].status!=='paid'){
+      await client.query(
+        "UPDATE payment_attempts SET status='paid',ref_id=COALESCE($2,ref_id),verified_at=now() WHERE id=$1",
+        [payment.id,verification?.data?.ref_id?String(verification.data.ref_id):null]
+      );
+      await client.query("UPDATE orders SET status='paid' WHERE id=$1 AND status='pending_payment'",[payment.order_id]);
+    }
+    await client.query('COMMIT');
+    return res.redirect(resultUrl('success',payment.order_id));
+  }catch(e){
+    await client.query('ROLLBACK');
+    throw e;
+  }finally{client.release();}
+}));
+
 app.get('/api/admin/overview',auth,admin,asyncRoute(async(req,res)=>{
   const [users,products,orders,sellerRequests,payouts]=await Promise.all([
     pool.query('SELECT id,name,email,role FROM users ORDER BY id DESC'),
