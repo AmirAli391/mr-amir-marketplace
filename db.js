@@ -46,7 +46,7 @@ async function initDb(){
       id BIGSERIAL PRIMARY KEY,
       user_id BIGINT NOT NULL REFERENCES users(id),
       total_amount BIGINT NOT NULL CHECK(total_amount>0),
-      currency VARCHAR(3) NOT NULL DEFAULT 'IRR',
+      currency VARCHAR(3) NOT NULL DEFAULT 'IRT',
       status VARCHAR(30) NOT NULL DEFAULT 'pending_payment',
       created_at TIMESTAMPTZ NOT NULL DEFAULT now()
     );
@@ -68,6 +68,21 @@ async function initDb(){
       created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
       processed_at TIMESTAMPTZ
     );
+    CREATE TABLE IF NOT EXISTS payment_attempts (
+      id BIGSERIAL PRIMARY KEY,
+      order_id BIGINT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+      user_id BIGINT NOT NULL REFERENCES users(id),
+      provider VARCHAR(30) NOT NULL DEFAULT 'zarinpal',
+      authority VARCHAR(64) NOT NULL UNIQUE,
+      amount_toman BIGINT NOT NULL CHECK(amount_toman>0),
+      amount_rial BIGINT NOT NULL CHECK(amount_rial>0),
+      status VARCHAR(20) NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','paid','failed')),
+      ref_id TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      verified_at TIMESTAMPTZ
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS payment_attempts_one_pending_per_order
+      ON payment_attempts(order_id) WHERE status='pending';
     CREATE INDEX IF NOT EXISTS orders_user_created_idx ON orders(user_id,created_at DESC);
     CREATE INDEX IF NOT EXISTS products_approved_idx ON products(approved,active);
   `);
