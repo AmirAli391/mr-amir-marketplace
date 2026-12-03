@@ -32,6 +32,7 @@ app.use(express.json());
 app.use(express.urlencoded({extended:true}));
 app.use(session({secret:process.env.SESSION_SECRET || 'local-development-only-secret-change-me',resave:false,saveUninitialized:false,cookie:{httpOnly:true,sameSite:'lax',secure:process.env.NODE_ENV==='production'}}));
 app.use(express.static(path.join(__dirname,'public')));
+app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
 const safe = u => u && ({id:u.id,name:u.name,email:u.email,role:u.role});
 function auth(req,res,next){ if(!req.session.userId) return res.status(401).json({error:'ابتدا وارد شوید'}); req.user=db.users.find(u=>u.id===req.session.userId); if(!req.user) return res.status(401).json({error:'نشست نامعتبر'}); next(); }
 function admin(req,res,next){ if(req.user.role!=='admin') return res.status(403).json({error:'دسترسی مدیر لازم است'}); next(); }
