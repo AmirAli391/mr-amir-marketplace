@@ -1,11 +1,11 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const apiBase = String(process.env.API_BASE_URL || '').trim().replace(/\/+$/, '');
+const apiBase = String(process.env.API_BASE_URL || 'https://mr-amir-marketplace.amirali-gasemi-1391-77.workers.dev').trim().replace(/\/+$/, '');
 let parsed;
-try { parsed = new URL(apiBase); } catch { throw new Error('Set API_BASE_URL to the public HTTPS address of the deployed Mr.Amir API.'); }
-if (parsed.protocol !== 'https:') {
-  throw new Error('API_BASE_URL must use HTTPS.');
+if (apiBase) {
+  try { parsed = new URL(apiBase); } catch { throw new Error('API_BASE_URL must be a valid public HTTPS address.'); }
+  if (parsed.protocol !== 'https:') throw new Error('API_BASE_URL must use HTTPS.');
 }
 const root = __dirname;
 const out = path.join(root, 'www');
