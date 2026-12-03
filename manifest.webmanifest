@@ -1,0 +1,21 @@
+{
+  "id": "/",
+  "name": "Mr.Amir",
+  "short_name": "Mr.Amir",
+  "description": "بازار آنلاین ایرانی Mr.Amir",
+  "lang": "fa",
+  "dir": "rtl",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#090909",
+  "theme_color": "#0b0b0b",
+  "icons": [
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
