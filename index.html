@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0b0b0b">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="/icons/icon.svg">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mr.Amir">
 <meta name="description" content="Mr.Amir؛ بازار آنلاین چندفروشنده‌ای">
 <title>Mr.Amir | بازار آنلاین</title>
 <style>
@@ -67,5 +72,8 @@ async function requestSeller(){try{const data=await api("/api/seller-request",{m
 async function checkout(){try{const items=Object.entries(cart).map(([id,qty])=>({id:Number(id),qty}));if(!items.length)return toast("سبد خرید خالی است");const data=await api("/api/orders",{method:"POST",body:JSON.stringify({items})});toast(data.message||"سفارش ثبت شد");cart={};renderCart()}catch(e){toast(e.message)}}
 async function checkSession(){try{const data=await api("/api/me");showAccount(data.user||null)}catch(e){showAccount(null)}}
 document.getElementById("search").addEventListener("input",renderProducts);renderCategories();renderProducts();renderCart();checkSession();
+</script>
+<script>
+if ("serviceWorker" in navigator) { window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {})); }
 </script>
 </body></html>
