@@ -1,91 +1,135 @@
 const express = require('express');
 const session = require('express-session');
+const pgSession = require('connect-pg-simple')(session);
 const bcrypt = require('bcryptjs');
-const fs = require('fs');
-const path = require('path');
+const { pool, initDb } = require('./db');
+
 const app = express();
 const PORT = process.env.PORT || 3000;
-if (process.env.NODE_ENV === 'production' && !process.env.SESSION_SECRET) {
-  throw new Error('SESSION_SECRET must be configured in production');
-}
+if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL must be configured');
+if (process.env.NODE_ENV === 'production' && !process.env.SESSION_SECRET) throw new Error('SESSION_SECRET must be configured in production');
 if (process.env.NODE_ENV === 'production') app.set('trust proxy', 1);
-const DB = path.join(__dirname, 'data.json');
 
-function load() {
-  if (!fs.existsSync(DB)) fs.writeFileSync(DB, JSON.stringify({
-    users: [], products: [
-      {id:1,name:'هدفون بی‌سیم',category:'دیجیتال',price:1850000,stock:12,seller:'Mr.Amir',approved:true},
-      {id:2,name:'ساعت هوشمند',category:'دیجیتال',price:2400000,stock:8,seller:'Mr.Amir',approved:true},
-      {id:3,name:'کیف روزمره',category:'مد و پوشاک',price:890000,stock:10,seller:'Mr.Amir',approved:true},
-      {id:4,name:'کفش اسپرت',category:'مد و پوشاک',price:1750000,stock:7,seller:'Mr.Amir',approved:true},
-      {id:5,name:'چراغ دکوراتیو',category:'خانه و زندگی',price:650000,stock:15,seller:'Mr.Amir',approved:true},
-      {id:6,name:'ماگ سرامیکی',category:'خانه و زندگی',price:290000,stock:20,seller:'Mr.Amir',approved:true},
-      {id:7,name:'کتاب آموزشی',category:'کتاب و آموزش',price:320000,stock:30,seller:'Mr.Amir',approved:true},
-      {id:8,name:'کوله‌پشتی',category:'لوازم جانبی',price:990000,stock:9,seller:'Mr.Amir',approved:true}
-    ], orders: [], sellerRequests: []
-  }, null, 2));
-  return JSON.parse(fs.readFileSync(DB, 'utf8'));
-}
-let db = load();
-function save(){ fs.writeFileSync(DB, JSON.stringify(db,null,2)); }
-app.use(express.json());
+app.use(express.json({limit:'1mb'}));
 app.use(express.urlencoded({extended:true}));
-app.use(session({secret:process.env.SESSION_SECRET || 'local-development-only-secret-change-me',resave:false,saveUninitialized:false,cookie:{httpOnly:true,sameSite:'lax',secure:process.env.NODE_ENV==='production'}}));
-app.use(express.static(path.join(__dirname,'public')));
-app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
-const safe = u => u && ({id:u.id,name:u.name,email:u.email,role:u.role});
-function auth(req,res,next){ if(!req.session.userId) return res.status(401).json({error:'ابتدا وارد شوید'}); req.user=db.users.find(u=>u.id===req.session.userId); if(!req.user) return res.status(401).json({error:'نشست نامعتبر'}); next(); }
-function admin(req,res,next){ if(req.user.role!=='admin') return res.status(403).json({error:'دسترسی مدیر لازم است'}); next(); }
+app.use(session({
+  store: new pgSession({ pool, tableName:'user_sessions', createTableIfMissing:true }),
+  secret: process.env.SESSION_SECRET || 'local-development-only-secret-change-me',
+  resave:false, saveUninitialized:false,
+  cookie:{httpOnly:true,sameSite:'lax',secure:process.env.NODE_ENV==='production',maxAge:7*24*60*60*1000}
+}));
+app.use(express.static(require('path').join(__dirname,'public')));
+app.get('/',(req,res)=>res.sendFile(require('path').join(__dirname,'index.html')));
 
-app.post('/api/register', async (req,res)=>{
-  const {name,email,password}=req.body;
-  if(!name || !email || !password || password.length<8) return res.status(400).json({error:'نام، ایمیل و رمز حداقل ۸ کاراکتری لازم است'});
-  if(db.users.some(u=>u.email.toLowerCase()===email.toLowerCase())) return res.status(409).json({error:'این ایمیل قبلاً ثبت شده است'});
-  const user={id:Date.now(),name,email,password:await bcrypt.hash(password,10),role:'customer'};
-  db.users.push(user); save(); req.session.userId=user.id; res.json({user:safe(user)});
-});
-app.post('/api/login', async (req,res)=>{
-  const u=db.users.find(x=>x.email.toLowerCase()===String(req.body.email||'').toLowerCase());
-  if(!u || !(await bcrypt.compare(req.body.password||'',u.password))) return res.status(401).json({error:'ایمیل یا رمز نادرست است'});
-  req.session.userId=u.id; res.json({user:safe(u)});
-});
-app.post('/api/logout',(req,res)=>req.session.destroy(()=>res.json({ok:true})));
-app.get('/api/me',(req,res)=>{const u=db.users.find(x=>x.id===req.session.userId);res.json({user:safe(u)});});
-app.get('/api/products',(req,res)=>res.json(db.products.filter(p=>p.approved)));
-app.post('/api/seller-request',auth,(req,res)=>{
-  if(req.user.role==='seller'||req.user.role==='admin') return res.json({ok:true,message:'حساب شما دسترسی فروشندگی دارد'});
+const safe = u => u && ({id:u.id,name:u.name,email:u.email,role:u.role});
+async function auth(req,res,next){
+  try {
+    if(!req.session.userId) return res.status(401).json({error:'ابتدا وارد شوید'});
+    const result=await pool.query('SELECT id,name,email,role FROM users WHERE id=$1',[req.session.userId]);
+    if(!result.rowCount) return res.status(401).json({error:'نشست نامعتبر'});
+    req.user=result.rows[0]; next();
+  } catch(e){next(e);}
+}
+function admin(req,res,next){if(req.user.role!=='admin')return res.status(403).json({error:'دسترسی مدیر لازم است'});next();}
+const asyncRoute=fn=>(req,res,next)=>Promise.resolve(fn(req,res,next)).catch(next);
+
+app.post('/api/register',asyncRoute(async(req,res)=>{
+  const name=String(req.body.name||'').trim().slice(0,100);
+  const email=String(req.body.email||'').trim().toLowerCase().slice(0,254);
+  const password=String(req.body.password||'');
+  if(!name||!/^\S+@\S+\.\S+$/.test(email)||password.length<8)return res.status(400).json({error:'نام، ایمیل معتبر و رمز حداقل ۸ کاراکتری لازم است'});
+  const hash=await bcrypt.hash(password,12);
+  try{
+    const role=process.env.ADMIN_EMAIL&&email===process.env.ADMIN_EMAIL.toLowerCase()?'admin':'customer';
+    const {rows}=await pool.query('INSERT INTO users(name,email,password_hash,role) VALUES($1,$2,$3,$4) RETURNING id,name,email,role',[name,email,hash,role]);
+    req.session.userId=rows[0].id;res.json({user:safe(rows[0])});
+  }catch(e){if(e.code==='23505')return res.status(409).json({error:'این ایمیل قبلاً ثبت شده است'});throw e;}
+}));
+app.post('/api/login',asyncRoute(async(req,res)=>{
+  const email=String(req.body.email||'').trim().toLowerCase();
+  const {rows}=await pool.query('SELECT * FROM users WHERE email=$1',[email]);
+  if(!rows[0]||!(await bcrypt.compare(String(req.body.password||''),rows[0].password_hash)))return res.status(401).json({error:'ایمیل یا رمز نادرست است'});
+  req.session.userId=rows[0].id;res.json({user:safe(rows[0])});
+}));
+app.post('/api/logout',(req,res)=>req.session.destroy(err=>{if(err)return res.status(500).json({error:'خروج انجام نشد'});res.clearCookie('connect.sid');res.json({ok:true});}));
+app.get('/api/me',asyncRoute(async(req,res)=>{
+  if(!req.session.userId)return res.json({user:null});
+  const {rows}=await pool.query('SELECT id,name,email,role FROM users WHERE id=$1',[req.session.userId]);
+  res.json({user:safe(rows[0])});
+}));
+app.get('/api/products',asyncRoute(async(req,res)=>{
+  const {rows}=await pool.query("SELECT p.id,p.name,p.category,p.price,p.stock,u.name AS seller,p.seller_id AS \"sellerId\" FROM products p JOIN users u ON u.id=p.seller_id WHERE p.approved=true AND p.active=true ORDER BY p.created_at DESC");
+  res.json(rows);
+}));
+app.post('/api/seller-request',auth,asyncRoute(async(req,res)=>{
+  if(['seller','admin'].includes(req.user.role))return res.json({ok:true,message:'حساب شما دسترسی فروشندگی دارد'});
   const businessName=String(req.body.businessName||'').trim().slice(0,100);
   const province=String(req.body.province||'').trim().slice(0,60);
   const city=String(req.body.city||'').trim().slice(0,60);
   const phone=String(req.body.phone||'').trim().slice(0,25);
-  if(!businessName||!province||!city||!phone) return res.status(400).json({error:'نام کسب‌وکار، استان، شهر و شماره تماس را کامل کنید'});
-  if(!db.sellerRequests.some(x=>x.userId===req.user.id&&x.status==='pending')) db.sellerRequests.push({id:Date.now(),userId:req.user.id,name:businessName,province,city,phone,status:'pending',createdAt:new Date().toISOString()});
-  save(); res.json({ok:true,message:'درخواست فروشندگی شما ثبت شد و پس از بررسی مدیر نتیجه اعلام می‌شود'});
-});
-app.post('/api/products',auth,(req,res)=>{
-  if(!['seller','admin'].includes(req.user.role)) return res.status(403).json({error:'ابتدا باید فروشنده تأییدشده باشید'});
-  const {name,category,price,stock}=req.body;
-  if(!name||!category||Number(price)<=0||Number(stock)<0) return res.status(400).json({error:'اطلاعات کالا کامل نیست'});
-  const p={id:Date.now(),name,category,price:Number(price),stock:Number(stock),seller:req.user.name,sellerId:req.user.id,approved:false};
-  db.products.push(p);save();res.json({ok:true,product:p,message:'کالا برای تأیید مدیر ارسال شد'});
-});
-app.post('/api/orders',auth,(req,res)=>{
+  if(!businessName||!province||!city||!phone)return res.status(400).json({error:'نام کسب‌وکار، استان، شهر و شماره تماس را کامل کنید'});
+  await pool.query("INSERT INTO seller_requests(user_id,business_name,province,city,phone) VALUES($1,$2,$3,$4,$5) ON CONFLICT(user_id) WHERE status='pending' DO NOTHING",[req.user.id,businessName,province,city,phone]);
+  res.json({ok:true,message:'درخواست فروشندگی ثبت شد و پس از بررسی مدیر نتیجه اعلام می‌شود'});
+}));
+app.post('/api/products',auth,asyncRoute(async(req,res)=>{
+  if(!['seller','admin'].includes(req.user.role))return res.status(403).json({error:'ابتدا باید فروشنده تأییدشده باشید'});
+  const name=String(req.body.name||'').trim().slice(0,160),category=String(req.body.category||'').trim().slice(0,80);
+  const price=Number(req.body.price),stock=Number(req.body.stock);
+  if(!name||!category||!Number.isSafeInteger(price)||price<=0||!Number.isSafeInteger(stock)||stock<0)return res.status(400).json({error:'اطلاعات کالا معتبر نیست'});
+  const {rows}=await pool.query('INSERT INTO products(name,category,price,stock,seller_id,approved) VALUES($1,$2,$3,$4,$5,false) RETURNING *',[name,category,price,stock,req.user.id]);
+  res.json({ok:true,product:rows[0],message:'کالا برای تأیید مدیر ارسال شد'});
+}));
+app.post('/api/orders',auth,asyncRoute(async(req,res)=>{
   const items=Array.isArray(req.body.items)?req.body.items:[];
-  if(!items.length) return res.status(400).json({error:'سبد خرید خالی است'});
-  let total=0, lines=[];
-  for(const item of items){const p=db.products.find(x=>x.id===Number(item.id)&&x.approved);const qty=Math.max(1,Math.floor(Number(item.qty)||1));if(!p||p.stock<qty)return res.status(400).json({error:'کالا موجود نیست یا موجودی کافی ندارد'});lines.push({productId:p.id,name:p.name,qty,unitPrice:p.price,seller:p.seller});total+=p.price*qty;}
-  for(const line of lines){const p=db.products.find(x=>x.id===line.productId);p.stock-=line.qty;}
-  const order={id:Date.now(),userId:req.user.id,items:lines,total,status:'demo-unpaid',createdAt:new Date().toISOString()};
-  db.orders.push(order);save();res.json({ok:true,order,message:'سفارش آزمایشی ثبت شد؛ پرداخت واقعی فعال نیست'});
-});
-app.get('/api/admin/overview',auth,admin,(req,res)=>res.json({users:db.users.map(safe),products:db.products,orders:db.orders,sellerRequests:db.sellerRequests}));
-app.post('/api/admin/sellers/:id/approve',auth,admin,(req,res)=>{
-  const u=db.users.find(x=>x.id===Number(req.params.id));if(!u)return res.status(404).json({error:'کاربر پیدا نشد'});
-  u.role='seller';db.sellerRequests=db.sellerRequests.filter(x=>x.userId!==u.id);save();res.json({ok:true});
-});
-app.post('/api/admin/products/:id/approve',auth,admin,(req,res)=>{
-  const p=db.products.find(x=>x.id===Number(req.params.id));if(!p)return res.status(404).json({error:'کالا پیدا نشد'});
-  p.approved=true;save();res.json({ok:true});
-});
-app.get('/health',(req,res)=>res.json({ok:true,app:'Mr.Amir'}));
-app.listen(PORT,'0.0.0.0',()=>console.log(`Mr.Amir running on ${PORT}`));
+  if(!items.length||items.length>50)return res.status(400).json({error:'سبد خرید خالی یا نامعتبر است'});
+  const client=await pool.connect();
+  try{
+    await client.query('BEGIN');
+    const lines=[];let total=0;
+    for(const item of items){
+      const qty=Math.floor(Number(item.qty));
+      if(!Number.isSafeInteger(qty)||qty<1||qty>100)throw Object.assign(new Error('تعداد کالا نامعتبر است'),{status:400});
+      const {rows}=await client.query('SELECT p.id,p.name,p.price,p.stock,p.seller_id,u.name AS seller FROM products p JOIN users u ON u.id=p.seller_id WHERE p.id=$1 AND p.approved=true AND p.active=true FOR UPDATE OF p',[Number(item.id)]);
+      const p=rows[0];if(!p||p.stock<qty)throw Object.assign(new Error('کالا موجود نیست یا موجودی کافی ندارد'),{status:400});
+      lines.push({productId:p.id,name:p.name,qty,unitPrice:p.price,seller:p.seller,sellerId:p.seller_id});total+=Number(p.price)*qty;
+    }
+    const {rows}=await client.query("INSERT INTO orders(user_id,total_amount,currency,status) VALUES($1,$2,'IRR','pending_payment') RETURNING id,total_amount,status,created_at",[req.user.id,total]);
+    for(const line of lines)await client.query('INSERT INTO order_items(order_id,product_id,seller_id,product_name,quantity,unit_price) VALUES($1,$2,$3,$4,$5,$6)',[rows[0].id,line.productId,line.sellerId,line.name,line.qty,line.unitPrice]);
+    await client.query('COMMIT');
+    res.json({ok:true,order:{id:rows[0].id,items:lines,total:Number(rows[0].total_amount),status:rows[0].status,createdAt:rows[0].created_at},message:'سفارش ثبت شد؛ برای پرداخت باید درگاه بانکی متصل شود.'});
+  }catch(e){await client.query('ROLLBACK');res.status(e.status||500).json({error:e.status?e.message:'ثبت سفارش انجام نشد'});}
+  finally{client.release();}
+}));
+app.get('/api/admin/overview',auth,admin,asyncRoute(async(req,res)=>{
+  const [users,products,orders,sellerRequests,payouts]=await Promise.all([
+    pool.query('SELECT id,name,email,role FROM users ORDER BY id DESC'),
+    pool.query('SELECT p.*,u.name AS seller FROM products p JOIN users u ON u.id=p.seller_id ORDER BY p.id DESC'),
+    pool.query('SELECT * FROM orders ORDER BY id DESC'),
+    pool.query('SELECT * FROM seller_requests ORDER BY id DESC'),
+    pool.query('SELECT * FROM payout_requests ORDER BY id DESC')
+  ]);
+  res.json({users:users.rows,products:products.rows,orders:orders.rows,sellerRequests:sellerRequests.rows,payouts:payouts.rows});
+}));
+app.post('/api/admin/sellers/:id/approve',auth,admin,asyncRoute(async(req,res)=>{
+  const client=await pool.connect();try{await client.query('BEGIN');
+    const u=await client.query("UPDATE users SET role='seller' WHERE id=$1 RETURNING id",[req.params.id]);
+    if(!u.rowCount){await client.query('ROLLBACK');return res.status(404).json({error:'کاربر پیدا نشد'});}
+    await client.query("UPDATE seller_requests SET status='approved',reviewed_at=now() WHERE user_id=$1 AND status='pending'",[req.params.id]);
+    await client.query('COMMIT');res.json({ok:true});
+  }catch(e){await client.query('ROLLBACK');throw e;}finally{client.release();}
+}));
+app.post('/api/admin/products/:id/approve',auth,admin,asyncRoute(async(req,res)=>{
+  const r=await pool.query('UPDATE products SET approved=true WHERE id=$1 RETURNING id',[req.params.id]);
+  if(!r.rowCount)return res.status(404).json({error:'کالا پیدا نشد'});res.json({ok:true});
+}));
+app.post('/api/seller/payout-requests',auth,asyncRoute(async(req,res)=>{
+  if(req.user.role!=='seller')return res.status(403).json({error:'این بخش مخصوص فروشندگان تأییدشده است'});
+  const amount=Number(req.body.amount);
+  if(!Number.isSafeInteger(amount)||amount<=0)return res.status(400).json({error:'مبلغ درخواست معتبر نیست'});
+  const {rows}=await pool.query("INSERT INTO payout_requests(seller_id,amount,status) VALUES($1,$2,'pending') RETURNING id,amount,status,created_at",[req.user.id,amount]);
+  res.status(201).json({ok:true,payout:rows[0],message:'درخواست ثبت شد؛ پرداخت بانکی هنوز به ارائه‌دهنده تسویه متصل نیست.'});
+}));
+app.get('/health',asyncRoute(async(req,res)=>{await pool.query('SELECT 1');res.json({ok:true,app:'Mr.Amir',database:'connected'});}));
+app.use((err,req,res,next)=>{console.error(err);res.status(500).json({error:'خطای داخلی سرور'});});
+
+initDb().then(()=>app.listen(PORT,'0.0.0.0',()=>console.log('Mr.Amir API listening on '+PORT))).catch(err=>{console.error('Database initialization failed:',err);process.exit(1);});
