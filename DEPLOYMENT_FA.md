@@ -82,3 +82,31 @@
 ## مواردی که اقدام مالک لازم دارند
 
 خرید دامنه، پرداخت هزینه هاست و پایگاه داده، احراز هویت/مدارک پذیرندگی درگاه، ساخت حساب توسعه‌دهنده مایکت و تأیید نهایی انتشار باید توسط مالک انجام شود. اطلاعات بانکی، رمزها، کلیدهای API و فایل امضای اپ را در مخزن عمومی قرار ندهید.
+## استقرار Cloudflare Workers (نسخه سازگار با بک‌اند)
+
+این پروژه اکنون یک ورودی Worker جداگانه (`worker.mjs`) دارد که Express را با `httpServerHandler` اجرا می‌کند و فایل‌های وب را از پوشه تولیدی `www` ارائه می‌دهد. مسیرهای `/api/*` و `/health` به Express می‌روند؛ سایر درخواست‌ها از Static Assets پاسخ می‌گیرند.
+
+### تنظیمات Build در Cloudflare
+
+- Build command: `npm run build`
+- Deploy command: `npx wrangler deploy`
+- Build output directory: لازم نیست جداگانه تنظیم شود؛ `wrangler.jsonc` پوشه `www` را مشخص می‌کند.
+- شاخه Git باید شاخه‌ای باشد که فایل‌های `worker.mjs` و `wrangler.jsonc` را دارد.
+
+### اتصال PostgreSQL با Hyperdrive
+
+برای فعال‌شدن API باید یک دیتابیس PostgreSQL در دسترس باشد و اتصال آن از طریق Cloudflare Hyperdrive به Worker متصل شود. مقدار اتصال دیتابیس را در Git یا چت قرار ندهید.
+
+پس از ساخت دیتابیس:
+1. در داشبورد Cloudflare، بخش Hyperdrive یک اتصال جدید برای همان PostgreSQL بسازید.
+2. شناسه Hyperdrive را در بخش `hyperdrive` فایل `wrangler.jsonc` با binding به نام `HYPERDRIVE` ثبت کنید:
+   ```json
+   "hyperdrive": [
+     { "binding": "HYPERDRIVE", "id": "YOUR_HYPERDRIVE_ID" }
+   ]
+   ```
+3. Secret با نام `SESSION_SECRET` را در تنظیمات Worker تعریف کنید؛ مقدار تصادفی و محرمانه باشد.
+4. متغیر `APP_BASE_URL` را برابر نشانی نهایی Worker قرار دهید.
+5. تا زمان دریافت Merchant ID واقعی، `ZARINPAL_SANDBOX=true` باقی بماند. پرداخت واقعی بدون Merchant ID و تأیید پذیرنده فعال نیست.
+
+تا پیش از اتصال Hyperdrive و تعریف SESSION_SECRET، مسیرهای API عمداً پاسخ 503 می‌دهند؛ این وضعیت به معنی خرابی فایل‌های وب نیست. پس از اتصال دیتابیس، جدول‌ها با اجرای خودکار `initDb` ساخته می‌شوند.
