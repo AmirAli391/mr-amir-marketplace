@@ -5,6 +5,10 @@ const fs = require('fs');
 const path = require('path');
 const app = express();
 const PORT = process.env.PORT || 3000;
+if (process.env.NODE_ENV === 'production' && !process.env.SESSION_SECRET) {
+  throw new Error('SESSION_SECRET must be configured in production');
+}
+if (process.env.NODE_ENV === 'production') app.set('trust proxy', 1);
 const DB = path.join(__dirname, 'data.json');
 
 function load() {
@@ -21,7 +25,7 @@ let db = load();
 function save(){ fs.writeFileSync(DB, JSON.stringify(db,null,2)); }
 app.use(express.json());
 app.use(express.urlencoded({extended:true}));
-app.use(session({secret:process.env.SESSION_SECRET || 'change-this-secret-before-production',resave:false,saveUninitialized:false,cookie:{httpOnly:true,sameSite:'lax',secure:process.env.NODE_ENV==='production'}}));
+app.use(session({secret:process.env.SESSION_SECRET || 'local-development-only-secret-change-me',resave:false,saveUninitialized:false,cookie:{httpOnly:true,sameSite:'lax',secure:process.env.NODE_ENV==='production'}}));
 app.use(express.static(path.join(__dirname,'public')));
 const safe = u => u && ({id:u.id,name:u.name,email:u.email,role:u.role});
 function auth(req,res,next){ if(!req.session.userId) return res.status(401).json({error:'ابتدا وارد شوید'}); req.user=db.users.find(u=>u.id===req.session.userId); if(!req.user) return res.status(401).json({error:'نشست نامعتبر'}); next(); }
