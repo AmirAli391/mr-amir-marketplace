@@ -141,7 +141,7 @@ app.post('/api/orders',auth,asyncRoute(async(req,res)=>{
 
 function zarinpalConfig(){
   const merchantId=process.env.ZARINPAL_MERCHANT_ID;
-  const appBase=String(process.env.APP_BASE_URL||'').replace(/\/+$/,'');
+  const appBase=String(process.env.APP_BASE_URL||process.env.RENDER_EXTERNAL_URL||'').replace(/\/+$/,'');
   if(!merchantId)throw new Error('ZARINPAL_MERCHANT_ID is not configured');
   if(!appBase)throw new Error('APP_BASE_URL is not configured');
   const parsed=new URL(appBase);
