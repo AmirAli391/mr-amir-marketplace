@@ -1,14 +1,24 @@
 {
   "name": "mr-amir-marketplace",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
-  "description": "Mr.Amir Persian marketplace MVP",
+  "description": "Mr.Amir Persian marketplace",
   "main": "server.js",
-  "scripts": {"start": "node server.js"},
-  "engines": {"node": ">=18"},
+  "scripts": {
+    "start": "node server.js",
+    "cap:sync": "cap sync android"
+  },
+  "engines": {
+    "node": ">=18"
+  },
   "dependencies": {
     "bcryptjs": "^2.4.3",
     "express": "^4.21.2",
-    "express-session": "^1.18.1"
+    "express-session": "^1.18.1",
+    "@capacitor/core": "^6.2.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.2.1",
+    "@capacitor/android": "^6.2.1"
   }
 }
