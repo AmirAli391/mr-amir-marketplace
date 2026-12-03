@@ -3,7 +3,7 @@ const { Pool } = require('pg');
 if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL must be configured');
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
-  ssl: process.env.DATABASE_SSL === 'disable' ? false : { rejectUnauthorized: false },
+  ssl: process.env.CLOUDFLARE_WORKER === 'true' || process.env.DATABASE_SSL === 'disable' ? false : { rejectUnauthorized: false },
   max: Number(process.env.PGPOOL_MAX || 10),
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 10000
